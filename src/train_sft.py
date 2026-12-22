@@ -19,7 +19,7 @@ from transformers import AutoTokenizer, Trainer, TrainingArguments
 from common import (BASE_MODEL, DATA, LORA_TARGETS, RUNS, SEED, SYSTEM_PROMPT, device, load_base,
                     pick_precision, read_jsonl, set_seed, write_json)
 
-MAX_LEN = 512
+MAX_LEN = 384   # 8 chats of this length fit a 15 GB GPU; longer chats are cut
 
 
 def encode(tok, messages):
@@ -94,7 +94,7 @@ def main():
     targs = TrainingArguments(
         output_dir=str(out / "ckpt"), seed=SEED,
         per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.accum,
-        per_device_eval_batch_size=8,
+        per_device_eval_batch_size=8, prediction_loss_only=True,
         num_train_epochs=args.epochs, learning_rate=args.lr, lr_scheduler_type="cosine",
         warmup_steps=max(1, steps // 30), max_grad_norm=1.0,
         fp16=precision == "fp16",

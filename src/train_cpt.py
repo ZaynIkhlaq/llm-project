@@ -48,8 +48,8 @@ def main():
     ap.add_argument("--urdu-ratio", type=float, required=True)
     ap.add_argument("--name", required=True)
     ap.add_argument("--budget-tokens", type=int, default=8_000_000)
-    ap.add_argument("--batch", type=int, default=8)
-    ap.add_argument("--accum", type=int, default=2)
+    ap.add_argument("--batch", type=int, default=4)
+    ap.add_argument("--accum", type=int, default=4)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--rank", type=int, default=64)
     ap.add_argument("--evals", type=int, default=10, help="validation points during the run")
@@ -77,7 +77,7 @@ def main():
     targs = TrainingArguments(
         output_dir=str(out / "ckpt"), seed=SEED,
         per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.accum,
-        per_device_eval_batch_size=8,
+        per_device_eval_batch_size=4, prediction_loss_only=True,
         num_train_epochs=1, learning_rate=args.lr, lr_scheduler_type="cosine",
         warmup_steps=max(1, steps // 30), weight_decay=0.0, max_grad_norm=1.0,
         fp16=precision == "fp16",

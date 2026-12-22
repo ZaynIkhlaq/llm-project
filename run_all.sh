@@ -6,6 +6,7 @@
 #
 # With HF_TOKEN set, adapters and logs are uploaded after each stage.
 set -euo pipefail
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 cd "$(dirname "$0")"
 BUDGET=${BUDGET:-8000000}
 CORPUS_ID=${CORPUS_ID:-1LxAFGZEiDb0pJTO07FjWzHScsws882Sg}   # Assignment 1 corpus on Google Drive
