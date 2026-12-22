@@ -94,7 +94,7 @@ def parse(text: str):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", choices=["colab", "openai", "none"], default="colab")
-    ap.add_argument("--model", default=os.environ.get("JUDGE_MODEL", "google/gemini-2.5-flash"))
+    ap.add_argument("--model", default=os.environ.get("JUDGE_MODEL", "google/gemini-3.8-flash"))
     ap.add_argument("--retries", type=int, default=4)
     args = ap.parse_args()
 
