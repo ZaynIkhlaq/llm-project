@@ -1,0 +1,12 @@
+# Versions the pipeline was run with. torch comes with Colab.
+torch
+transformers==5.27.1
+peft==0.22.0
+datasets==5.2.0
+accelerate==1.16.0
+huggingface_hub
+numpy
+matplotlib
+sacrebleu
+requests
+gradio
