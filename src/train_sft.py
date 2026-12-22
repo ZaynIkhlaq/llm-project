@@ -64,8 +64,8 @@ def main():
     ap.add_argument("--name", required=True)
     ap.add_argument("--cpt-adapter", default=None)
     ap.add_argument("--epochs", type=float, default=2.0)
-    ap.add_argument("--batch", type=int, default=16)
-    ap.add_argument("--accum", type=int, default=1)
+    ap.add_argument("--batch", type=int, default=8)
+    ap.add_argument("--accum", type=int, default=2)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--rank", type=int, default=32)
     ap.add_argument("--limit", type=int, default=0, help="use only the first N training chats (for quick tests)")
@@ -94,7 +94,7 @@ def main():
     targs = TrainingArguments(
         output_dir=str(out / "ckpt"), seed=SEED,
         per_device_train_batch_size=args.batch, gradient_accumulation_steps=args.accum,
-        per_device_eval_batch_size=args.batch,
+        per_device_eval_batch_size=8,
         num_train_epochs=args.epochs, learning_rate=args.lr, lr_scheduler_type="cosine",
         warmup_steps=max(1, steps // 30), max_grad_norm=1.0,
         fp16=precision == "fp16",

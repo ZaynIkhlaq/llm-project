@@ -19,7 +19,7 @@ SETS = {"urdu_val": "val_ur.npy", "english_fineweb": "val_en.npy", "english_wiki
 
 
 @torch.no_grad()
-def perplexity(model, blocks: np.ndarray, batch: int = 16) -> float:
+def perplexity(model, blocks: np.ndarray, batch: int = 8) -> float:
     """exp of the mean next-token loss over every token in the blocks."""
     total, count = 0.0, 0
     for i in range(0, len(blocks), batch):
@@ -36,7 +36,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", nargs="*", default=[])
     ap.add_argument("--blocks", type=int, default=300)
-    ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--batch", type=int, default=8)
     args = ap.parse_args()
 
     data = {k: np.load(DATA / "cpt" / f)[:args.blocks] for k, f in SETS.items()}
