@@ -64,6 +64,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sft", nargs="*", default=[], help="SFT runs, as run or run:cpt_run")
     ap.add_argument("--prompts", default=str(ROOT / "eval" / "prompts.jsonl"))
+    ap.add_argument("--baselines", nargs="*", default=["base", "instruct", "instruct-bilingual"])
+    ap.add_argument("--out", default=str(RUNS / "generations.jsonl"))
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--max-new-tokens", type=int, default=256)
     args = ap.parse_args()
@@ -73,7 +75,7 @@ def main():
     if args.limit:
         prompts = prompts[:args.limit]
     rows = []
-    for spec in ["base", "instruct", "instruct-bilingual"] + args.sft:
+    for spec in args.baselines + args.sft:
         name, model = load_system(spec)
         model.eval()
         outs = answer(model, tok, [p["prompt"] for p in prompts], args.max_new_tokens,
@@ -83,7 +85,7 @@ def main():
         del model
         if device() == "cuda":
             torch.cuda.empty_cache()
-    write_jsonl(RUNS / "generations.jsonl", rows)
+        write_jsonl(args.out, rows)
     print("wrote", len(rows), "responses")
 
 
