@@ -86,3 +86,35 @@ def load_base(name_or_path=BASE_MODEL, cpt_adapter=None, dtype=None):
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, cpt_adapter).merge_and_unload()
     return model.to(device())
+
+
+def chat_stop(model, tok):
+    """Decoding settings that let a LoRA-tuned base model end its turn.
+
+    In the base Qwen2.5-0.5B checkpoint the ChatML control tokens were never trained:
+    `<|im_end|>` shares one identical output embedding with about 2,500 unused vocabulary
+    entries. LoRA does not touch the output embedding, so when the tuned model wants to end
+    its turn that probability is split evenly over the whole group, `<|im_end|>` never wins,
+    and generation runs on into junk. Here the group is merged back into `<|im_end|>`: its
+    logit gets +log(group size) and the other members are masked. For a model whose
+    `<|im_end|>` was trained (the official Instruct model) the group is just that token and
+    nothing changes.
+
+    Returns (logits_processor, eos_token_ids) for `model.generate`.
+    """
+    import math
+    from transformers import LogitsProcessor, LogitsProcessorList
+
+    end = tok.convert_tokens_to_ids("<|im_end|>")
+    w = torch.nn.functional.normalize(model.get_output_embeddings().weight.detach().float(), dim=1)
+    group = ((w @ w[end]) > 0.999).nonzero().flatten()
+    bonus = math.log(len(group))
+
+    class MergeEndGroup(LogitsProcessor):
+        def __call__(self, input_ids, scores):
+            merged = scores[:, end] + bonus
+            scores[:, group] = -float("inf")
+            scores[:, end] = merged
+            return scores
+
+    return LogitsProcessorList([MergeEndGroup()]), [end, tok.convert_tokens_to_ids("<|endoftext|>")]

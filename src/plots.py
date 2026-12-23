@@ -14,7 +14,7 @@ from common import ROOT, RUNS, read_json
 
 FIG = ROOT / "report" / "fig"
 COLORS = {"cpt-u100": "#c0392b", "cpt-u75": "#2471a3", "cpt-u50": "#1e8449",
-          "sft-direct": "#7d3c98", "sft-cpt-u75": "#2471a3"}
+          "sft-direct": "#7d3c98", "sft-cpt-u100": "#c0392b", "sft-cpt-u75": "#2471a3", "sft-cpt-u50": "#1e8449"}
 
 
 def series(history, key):
@@ -49,8 +49,10 @@ def sft_curves(runs):
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.6))
     for name, log in runs.items():
         c = COLORS.get(name)
-        label = "CPT then SFT" if log.get("cpt_adapter") else "direct SFT"
+        label = f"CPT {name.split('-u')[-1]}% Urdu, then SFT" if log.get("cpt_adapter") else "direct SFT"
         x, y = series(log["history"], "loss")
+        k = max(1, len(y) // 40)
+        y = [sum(y[max(0, i - k):i + 1]) / len(y[max(0, i - k):i + 1]) for i in range(len(y))]
         axes[0].plot(x, y, color=c, label=label)
         x, y = series(log["history"], "eval_loss")
         axes[1].plot(x, y, marker="o", ms=3, color=c, label=label)

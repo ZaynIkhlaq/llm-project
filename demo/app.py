@@ -11,7 +11,10 @@ from threading import Thread
 
 import gradio as gr
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer, TextIteratorStreamer
+import math
+
+from transformers import (AutoModelForCausalLM, AutoTokenizer, LogitsProcessor, LogitsProcessorList,
+                          TextIteratorStreamer)
 
 MODEL = os.environ.get("MODEL", "ZaynIkhlaq/qwen2.5-0.5b-urdu-english")
 SYSTEM_PROMPT = (
@@ -22,7 +25,22 @@ SYSTEM_PROMPT = (
 tok = AutoTokenizer.from_pretrained(MODEL)
 device = "cuda" if torch.cuda.is_available() else "cpu"
 model = AutoModelForCausalLM.from_pretrained(MODEL, dtype=torch.float32).to(device).eval()
-stop_ids = [tok.convert_tokens_to_ids("<|im_end|>"), tok.convert_tokens_to_ids("<|endoftext|>")]
+END = tok.convert_tokens_to_ids("<|im_end|>")
+stop_ids = [END, tok.convert_tokens_to_ids("<|endoftext|>")]
+
+# The base checkpoint never trained <|im_end|>: it shares one output embedding with about 2,500
+# unused tokens, so the tuned model's "end of turn" probability is split over all of them.
+# Merge that group back into <|im_end|> so replies stop (same as src/common.py: chat_stop).
+_w = torch.nn.functional.normalize(model.get_output_embeddings().weight.detach().float(), dim=1)
+GROUP = ((_w @ _w[END]) > 0.999).nonzero().flatten()
+
+
+class MergeEndGroup(LogitsProcessor):
+    def __call__(self, input_ids, scores):
+        merged = scores[:, END] + math.log(len(GROUP))
+        scores[:, GROUP] = -float("inf")
+        scores[:, END] = merged
+        return scores
 
 
 def reply(message, history):
@@ -35,7 +53,7 @@ def reply(message, history):
     Thread(target=model.generate, kwargs=dict(
         **enc, max_new_tokens=300, do_sample=True, temperature=0.6, top_p=0.9,
         repetition_penalty=1.1, eos_token_id=stop_ids, pad_token_id=tok.pad_token_id,
-        streamer=streamer)).start()
+        logits_processor=LogitsProcessorList([MergeEndGroup()]), streamer=streamer)).start()
     text = ""
     for piece in streamer:
         text += piece
