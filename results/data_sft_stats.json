@@ -1,0 +1,27 @@
+{
+  "train": 14698,
+  "val": 300,
+  "by_language": {
+    "ur": 7501,
+    "en": 7197
+  },
+  "by_source": {
+    "urdu-instruct": 7842,
+    "alpaca-cleaned": 5875,
+    "opus-100": 981
+  },
+  "filters": {
+    "urdu_dropped_language": 8531,
+    "urdu_dropped_length": 2,
+    "urdu_cat_classification": 1143,
+    "urdu_cat_ethics": 1143,
+    "urdu_cat_generation": 1143,
+    "urdu_cat_qa": 1143,
+    "urdu_cat_reasoning": 1143,
+    "urdu_cat_sentiment": 1143,
+    "urdu_cat_translation": 1142,
+    "english_dropped": 1003,
+    "translation_dropped": 177,
+    "duplicates_dropped": 2
+  }
+}

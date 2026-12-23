@@ -85,19 +85,20 @@ def ppl_bars(ppl, cpt):
 
 def judge_bars(summary):
     systems = list(summary["systems"])
-    fig, ax = plt.subplots(figsize=(8, 3.6))
+    fig, ax = plt.subplots(figsize=(11, 3.8))
     w = 0.8 / len(systems)
     groups = ["all", "urdu", "english"]
-    palette = ["#7f8c8d", "#b9770e", "#7d3c98", "#2471a3", "#1e8449", "#c0392b"]
+    palette = ["#7f8c8d", "#b9770e", "#d4ac0d", "#7d3c98", "#2471a3", "#c0392b", "#1e8449"]
     for i, s in enumerate(systems):
         vals = [summary["systems"][s][g]["overall"] or 0 for g in groups]
         bars = ax.bar([j + i * w for j in range(len(groups))], vals, w, label=s, color=palette[i % len(palette)])
-        ax.bar_label(bars, fmt="%.2f", fontsize=7)
+        ax.bar_label(bars, fmt="%.2f", fontsize=6.5)
     ax.set_xticks([j + w * (len(systems) - 1) / 2 for j in range(len(groups))])
     ax.set_xticklabels(["all 60 prompts", "Urdu answers", "English answers"])
     ax.set_ylabel("judge score (1-5)")
     ax.set_ylim(0, 5.4)
-    ax.legend(ncol=len(systems), fontsize=8, loc="upper center")
+    ax.legend(ncol=4, fontsize=8, loc="upper center")
+    ax.set_ylim(0, 6.4)
     fig.tight_layout()
     fig.savefig(FIG / "judge.png", dpi=160)
     plt.close(fig)

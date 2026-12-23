@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A bilingual Urdu-English assistant from Qwen2.5-0.5B</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 17mm 17mm 16mm 17mm; }
+  body { font-family: "Source Serif 4", Georgia, serif; font-size: 9.6pt; line-height: 1.36; color: #111; margin: 0; }
+  h1 { font-size: 17pt; margin: 0 0 3pt; line-height: 1.2; }
+  h2 { font-size: 11.5pt; margin: 11pt 0 3pt; }
+  h3 { font-size: 9.8pt; margin: 7pt 0 2pt; }
+  p { margin: 0 0 5pt; text-align: justify; hyphens: auto; }
+  .meta { color: #444; font-size: 9pt; margin-bottom: 7pt; }
+  .abs { border-left: 2.5pt solid #777; padding: 1pt 0 1pt 8pt; margin: 6pt 0 4pt; }
+  table { border-collapse: collapse; width: 100%; margin: 4pt 0 6pt; font-size: 8.5pt; break-inside: avoid; }
+  th, td { padding: 1.8pt 4pt; text-align: right; border-bottom: 0.4pt solid #ccc; }
+  th { border-bottom: 0.8pt solid #333; border-top: 0.8pt solid #333; font-weight: 600; }
+  th:first-child, td:first-child { text-align: left; }
+  td.l, th.l { text-align: left; }
+  tr.ours td { background: #eef3fa; }
+  caption { caption-side: top; text-align: left; font-size: 8.5pt; color: #333; padding-bottom: 2pt; }
+  figure { margin: 5pt 0 6pt; break-inside: avoid; }
+  figure img { width: 100%; display: block; }
+  figcaption { font-size: 8.5pt; color: #333; margin-top: 2pt; }
+  .ur { font-family: "Noto Naskh Arabic", serif; direction: rtl; unicode-bidi: isolate; font-size: 9.6pt; }
+  code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 8.3pt; }
+  ul { margin: 2pt 0 5pt 14pt; padding: 0; }
+  li { margin-bottom: 2pt; }
+  .cols { display: flex; gap: 12pt; }
+  .cols > * { flex: 1; }
+  a { color: #1a4f8a; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<h1>A bilingual Urdu-English assistant from Qwen2.5-0.5B: continual pre-training, then instruction tuning</h1>
+<div class="meta">CS-417 Large Language Models, semester project &middot; Zain Ikhlaq, Okasha Rehman, Shahzil Asif, Muhammad Haadhee Sheeraz Mian &middot; 23 December 2026<br>
+Code: <a href="https://github.com/ZaynIkhlaq/llm-project">github.com/ZaynIkhlaq/llm-project</a> &middot;
+Weights: <a href="https://huggingface.co/ZaynIkhlaq/qwen2.5-0.5b-urdu-english">huggingface.co/ZaynIkhlaq/qwen2.5-0.5b-urdu-english</a> &middot;
+Live demo: <a href="https://urdu.deeznust.com">urdu.deeznust.com</a></div>
+
+<p class="abs">We adapt the base model <code>Qwen/Qwen2.5-0.5B</code> into an assistant that answers in Urdu or English, in two stages: continual pre-training (CPT) on Urdu text with an English replay buffer, then supervised fine-tuning (SFT) on 14,698 bilingual chats in ChatML. CPT cuts Urdu perplexity from 16.4 to 6.4-7.3. A Gemini judge scores the final model 3.87 out of 5 on 60 bilingual prompts, against 2.85 for the official <code>Qwen2.5-0.5B-Instruct</code> and 1.81 for the untouched base. Training on Urdu alone gives the best Urdu perplexity but raises English perplexity by 20%; a 25% English buffer removes almost all of that cost. CPT before SFT beats SFT alone (3.87 against 3.65), and the gain is in Urdu fluency, not in factual correctness, which stays poor in Urdu for every 0.5B model we tested.</p>
+
+<h2>1. Data</h2>
+<div class="cols">
+<div>
+<table>
+<caption><b>Table 1.</b> CPT text after cleaning (512-token blocks).</caption>
+<tr><th>split</th><th>documents</th><th>blocks</th><th>tokens</th></tr>
+<tr><td>Urdu train (Assignment 1 corpus)</td><td>8,550</td><td>15,625</td><td>8.0M</td></tr>
+<tr><td>Urdu validation</td><td>1,100</td><td>300</td><td>0.15M</td></tr>
+<tr><td>English replay (FineWeb)</td><td>6,492</td><td>7,812</td><td>4.0M</td></tr>
+<tr><td>English validation (FineWeb)</td><td></td><td>300</td><td>0.15M</td></tr>
+<tr><td>English validation (WikiText-2)</td><td></td><td>300</td><td>0.15M</td></tr>
+</table>
+</div>
+<div>
+<table>
+<caption><b>Table 2.</b> SFT chats (300 more held out for validation).</caption>
+<tr><th>source</th><th>chats</th><th>language</th></tr>
+<tr><td>Urdu instructions (urdu-instruct), 7 task types</td><td>7,842</td><td class="l">Urdu</td></tr>
+<tr><td>Alpaca-cleaned</td><td>5,875</td><td class="l">English</td></tr>
+<tr><td>OPUS-100 en-ur translation, both directions</td><td>981</td><td class="l">mixed</td></tr>
+<tr><td>Total</td><td>14,698</td><td class="l">7,501 Urdu / 7,197 English</td></tr>
+</table>
+</div>
+</div>
+<p><b>CPT corpus.</b> The Urdu text is the Assignment 1 course corpus. We sampled 11,702 documents from its training split and kept 8,550 (17.5M characters): 3,007 were too short, 144 were garbled, 1 was not Urdu, and inside the kept documents we removed 3,929 noisy lines and 649 repeated lines. The English replay buffer is FineWeb. Every CPT run sees the same budget of 8M tokens, so the three Urdu ratios differ only in the mix: 100% Urdu (15,625 Urdu blocks), 75% (11,719 Urdu + 3,906 English) and 50% (7,812 + 7,813). The smaller Urdu sets are subsets of the larger ones. The corpus itself is not published, as its data card asks.</p>
+<p><b>SFT set.</b> Every chat is rendered with the tokenizer's ChatML template and one fixed system prompt ("You are a helpful bilingual assistant. Answer in Urdu when the user writes in Urdu and in English when the user writes in English."). The Urdu instruction set was balanced across its seven task types (1,143 each); 8,531 of its rows were dropped because the reply was not in Urdu script. Loss is computed on the assistant reply only.</p>
+
+<h2>2. Method and hyperparameters</h2>
+<table>
+<caption><b>Table 3.</b> Training settings. Both stages use LoRA on all attention and MLP projections (q, k, v, o, gate, up, down); the base weights stay frozen.</caption>
+<tr><th>setting</th><th>CPT</th><th>SFT</th></tr>
+<tr><td>LoRA rank / alpha / dropout</td><td>64 / 128 / 0.05 (35.2M trainable)</td><td>32 / 64 / 0.05 (17.6M trainable)</td></tr>
+<tr><td>Objective</td><td>next token on raw text</td><td>next token on the assistant reply (ChatML)</td></tr>
+<tr><td>Sequence length</td><td>512</td><td>384</td></tr>
+<tr><td>Batch x gradient accumulation</td><td>4 x 4 (effective 16)</td><td>8 x 2 (effective 16)</td></tr>
+<tr><td>Steps</td><td>976 (one pass over 8M tokens)</td><td>1,837 (2 epochs)</td></tr>
+<tr><td>Learning rate</td><td colspan="2" style="text-align:center">2e-4, cosine decay, warm-up for the first 1/30 of steps</td></tr>
+<tr><td>Other</td><td colspan="2" style="text-align:center">AdamW, weight decay 0, gradient clip 1.0, fp16, seed 42</td></tr>
+<tr><td>Time on one Colab T4</td><td>39-41 min per run</td><td>37-39 min per run</td></tr>
+</table>
+<p>We trained seven adapters: three CPT runs (100%, 75%, 50% Urdu), one SFT on each of them, and one SFT directly on the base model. For SFT after CPT, the CPT adapter is merged into the weights first and a fresh adapter is trained on top. The released model is the 75% Urdu CPT followed by SFT, merged into a single set of weights.</p>
+
+<h3>The end-of-turn token is untrained in the base model</h3>
+<p>Our first tuned models answered correctly and then kept writing unrelated text until the token limit. The cause is in the base checkpoint: the output embedding of <code>&lt;|im_end|&gt;</code> is the same vector (cosine above 0.999) as about 2,480 other tokens that the base model never saw in training, so the probability the model gives to "end the turn" is split evenly across the whole group. LoRA does not touch the output embedding, so SFT cannot fix it. We fix it at decoding with no retraining: a logits processor adds log(group size) to the <code>&lt;|im_end|&gt;</code> logit and masks the other members. With it, answers stop after 7-46 tokens on our test prompts. The same processor is used for evaluation, in the demo and in the model card. All tuned-model scores below use it.</p>
+
+<h2>3. Training curves</h2>
+<figure><img src="fig/cpt_loss.png"><figcaption><b>Figure 1.</b> CPT. Urdu validation loss falls from 2.69 to 1.65 (100% Urdu), 1.72 (75%) and 1.81 (50%). English validation loss rises from 2.92 to 3.10 with no replay, and stays within 0.01 of the start with a 25% or 50% buffer. Training loss differs between runs mainly because English blocks have higher loss than Urdu ones.</figcaption></figure>
+<figure><img src="fig/sft_loss.png" style="width:78%;margin:0 auto"><figcaption><b>Figure 2.</b> SFT. Models that went through CPT start lower (1.85 against 2.08) and end lower (1.23 against 1.29 for direct SFT). The drop at step 918 is the start of the second epoch.</figcaption></figure>
+
+<h2>4. Results</h2>
+<h3>4.1 Perplexity before and after CPT</h3>
+<div class="cols">
+<div>
+<table>
+<caption><b>Table 4.</b> Perplexity on held-out text (300 blocks each). Lower is better.</caption>
+<tr><th>model</th><th>Urdu</th><th>FineWeb</th><th>WikiText-2</th></tr>
+<tr><td>Base Qwen2.5-0.5B</td><td>16.39</td><td>20.56</td><td>16.77</td></tr>
+<tr><td>Qwen2.5-0.5B-Instruct</td><td>17.67</td><td>22.07</td><td>18.24</td></tr>
+<tr><td>CPT, 100% Urdu</td><td>6.39</td><td>24.67</td><td>20.29</td></tr>
+<tr class="ours"><td>CPT, 75% Urdu</td><td>6.82</td><td>20.83</td><td>17.77</td></tr>
+<tr><td>CPT, 50% Urdu</td><td>7.35</td><td>20.49</td><td>17.39</td></tr>
+</table>
+</div>
+<div><figure style="margin-top:14pt"><img src="fig/ppl.png"></figure></div>
+</div>
+
+<h3>4.2 LLM-as-judge on 60 bilingual prompts</h3>
+<p>The test set has 60 prompts we wrote ourselves, ten for each of: Urdu QA, English QA, Urdu summarisation, English summarisation, English-to-Urdu and Urdu-to-English translation. None appear in the training data. Each answer (greedy decoding, repetition penalty 1.1) is scored by Gemini 3.8 Flash from 1 to 5 on three things: did it do the task correctly, is the text fluent, and is it in the language asked for. "Overall" is the mean of the three. We also report a script check (share of answers in the right script) and chrF against our reference translations. The official Instruct model is tested twice: with its own default system prompt and with our bilingual one.</p>
+<table>
+<caption><b>Table 5.</b> Judge scores (1-5). "Urdu" covers the 30 prompts whose answer should be Urdu, "English" the other 30.</caption>
+<tr><th>system</th><th>task</th><th>fluency</th><th>language</th><th>overall</th><th>Urdu overall</th><th>Urdu fluency</th><th>English overall</th><th>right script</th><th>chrF</th></tr>
+<tr><td>Base, ChatML prompt</td><td>1.28</td><td>1.45</td><td>2.68</td><td>1.81</td><td>1.53</td><td>1.17</td><td>2.08</td><td>63%</td><td>3.7</td></tr>
+<tr><td>Instruct, default prompt</td><td>2.03</td><td>2.77</td><td>3.75</td><td>2.85</td><td>1.98</td><td>1.57</td><td>3.72</td><td>83%</td><td>7.6</td></tr>
+<tr><td>Instruct, our bilingual prompt</td><td>1.23</td><td>1.60</td><td>3.08</td><td>1.97</td><td>2.32</td><td>1.33</td><td>1.62</td><td>55%</td><td>8.6</td></tr>
+<tr><td>Direct SFT (no CPT)</td><td>2.35</td><td>3.72</td><td>4.88</td><td>3.65</td><td>2.94</td><td>2.67</td><td>4.36</td><td>98%</td><td>32.8</td></tr>
+<tr><td>CPT 100% Urdu, then SFT</td><td>2.53</td><td>4.07</td><td>4.92</td><td>3.84</td><td>3.24</td><td>3.27</td><td>4.43</td><td>98%</td><td>43.3</td></tr>
+<tr class="ours"><td>CPT 75% Urdu, then SFT (released)</td><td>2.47</td><td>4.20</td><td>4.95</td><td><b>3.87</b></td><td><b>3.31</b></td><td><b>3.60</b></td><td>4.43</td><td>97%</td><td>41.0</td></tr>
+<tr><td>CPT 50% Urdu, then SFT</td><td>2.55</td><td>3.95</td><td>4.93</td><td>3.81</td><td>3.20</td><td>3.17</td><td>4.42</td><td>97%</td><td>36.5</td></tr>
+</table>
+<figure><img src="fig/judge.png" style="width:88%;margin:0 auto"><figcaption><b>Figure 3.</b> Overall judge score by system and answer language.</figcaption></figure>
+<table>
+<caption><b>Table 6.</b> Task-correctness score by task type (1-5, ten prompts each).</caption>
+<tr><th>system</th><th>QA Urdu</th><th>QA English</th><th>Summary Urdu</th><th>Summary English</th><th>En to Ur</th><th>Ur to En</th></tr>
+<tr><td>Base</td><td>1.0</td><td>1.6</td><td>1.1</td><td>2.0</td><td>1.0</td><td>1.0</td></tr>
+<tr><td>Instruct, default prompt</td><td>1.0</td><td>4.0</td><td>1.1</td><td>4.1</td><td>1.0</td><td>1.0</td></tr>
+<tr><td>Direct SFT</td><td>1.6</td><td>3.8</td><td>1.5</td><td>3.5</td><td>1.1</td><td>2.6</td></tr>
+<tr class="ours"><td>CPT 75% Urdu, then SFT</td><td>1.6</td><td>3.8</td><td>1.5</td><td>3.4</td><td>1.2</td><td>3.3</td></tr>
+<tr><td>CPT 100% Urdu, then SFT</td><td>1.9</td><td>3.9</td><td>1.5</td><td>3.1</td><td>1.5</td><td>3.3</td></tr>
+<tr><td>CPT 50% Urdu, then SFT</td><td>2.2</td><td>3.5</td><td>1.3</td><td>3.9</td><td>1.2</td><td>3.2</td></tr>
+</table>
+
+<h3>4.3 Q1: does more Urdu in CPT buy Urdu fluency at the cost of English?</h3>
+<p><b>Yes for perplexity, and the cost is steep only when there is no English at all.</b> Urdu perplexity improves steadily with the Urdu share: 7.35 at 50%, 6.82 at 75%, 6.39 at 100%. English moves the other way: with no replay, FineWeb perplexity rises from 20.56 to 24.67 (+20%) and WikiText-2 from 16.77 to 20.29 (+21%). A 25% English buffer brings that down to +1% on FineWeb and +6% on WikiText-2; a 50% buffer leaves FineWeb at the base level (20.49) but gives up a further 0.5 of Urdu perplexity. So 75% Urdu is the best trade, which is why we release that model.</p>
+<p>After SFT the picture is flatter. The three CPT mixes end within 0.06 of each other overall (3.81-3.87), and their English scores are the same (4.42-4.43): the 5,875 English chats in SFT repair the English damage of the 100% Urdu run. The 75% mix has the best Urdu fluency (3.60 against 3.27 and 3.17), but with 30 Urdu prompts and a single training seed we do not claim that ordering between the mixes is reliable.</p>
+
+<h3>4.4 Q2: does CPT then SFT beat SFT alone?</h3>
+<p><b>Yes, on every summary measure, and the gain is in how well the model writes Urdu.</b> Against direct SFT of the base model, the CPT 75% pipeline scores 3.87 against 3.65 overall, 3.31 against 2.94 on Urdu prompts, 3.60 against 2.67 on Urdu fluency, and 41.0 against 32.8 chrF on translation (Urdu-to-English 62.1 against 49.2; English-to-Urdu 21.7 against 16.3). SFT validation loss is also lower (1.23 against 1.29) and all three CPT variants beat direct SFT. English scores barely move (4.43 against 4.36). What CPT does not improve is correctness in Urdu: the task score on Urdu prompts is 1.43 with CPT and 1.40 without. CPT taught the model the language, not facts expressed in it.</p>
+<p><b>Against the baselines.</b> The untouched base does not follow ChatML at all (it repeats the prompt or prints bracket noise). The official Instruct model is strong in English (4.0 on English QA, slightly above ours at 3.8, and 4.1 against 3.4 on English summaries) but cannot write Urdu: fluency 1.57 on Urdu prompts, and 1.0 on every Urdu task. Under our bilingual system prompt it gets worse, answering English questions in broken Urdu (10% of English prompts answered in English).</p>
+
+<h2>5. Qualitative results and failure cases</h2>
+<table>
+<caption><b>Table 7.</b> Sample answers from the released model. T = task score from the judge.</caption>
+<tr><th class="l" style="width:36%">prompt</th><th class="l">answer</th><th>T</th></tr>
+<tr><td class="l"><span class="ur">اگر ایک قلم کی قیمت 20 روپے ہے تو 5 قلموں کی قیمت کتنی ہوگی؟</span></td><td class="l"><span class="ur">20 × 5 = 100 روپے</span></td><td>5</td></tr>
+<tr><td class="l"><span class="ur">اس جملے کا انگریزی میں ترجمہ کریں: مجھے کتابیں پڑھنا بہت پسند ہے۔</span></td><td class="l">I really like reading books.</td><td>5</td></tr>
+<tr><td class="l">Translate into Urdu: Knowledge is the greatest wealth.</td><td class="l"><span class="ur">علم ہمارے لئے بڑا خزانہ ہے۔</span></td><td>3</td></tr>
+<tr><td class="l"><span class="ur">پاکستان کا دارالحکومت کون سا شہر ہے؟</span></td><td class="l"><span class="ur">پاکستان کا دارالحکومت بھارت ہے۔</span> (says "India")</td><td>1</td></tr>
+<tr><td class="l"><span class="ur">دنیا کا سب سے بڑا سمندر کون سا ہے؟</span></td><td class="l"><span class="ur">دنیا کا سب سے بڑا سمندر پاکستان ہے۔</span> (says "Pakistan")</td><td>1</td></tr>
+<tr><td class="l">Translate into Urdu: Where is the nearest hospital?</td><td class="l"><span class="ur">جی ہمیشہ کسی بھی مرض کو پانی سے دیکھنا چاہئے۔</span> (unrelated sentence about illness)</td><td>1</td></tr>
+<tr><td class="l">How many continents are there on Earth?</td><td class="l">There are five continents on Earth: Africa, Asia, North America, South America, and Europe.</td><td>2</td></tr>
+</table>
+<p>The failures of the released model fall into five groups:</p>
+<ul>
+<li><b>Fluent but wrong facts in Urdu.</b> 8 of 10 Urdu QA answers scored 1 or 2 on correctness. The sentences are grammatical and on topic, with the wrong entity filled in. The same model scores 3.8 on comparable English questions, so what it knows in English is not reaching its Urdu answers. 8M tokens of CPT is enough to learn Urdu grammar, not to relearn world knowledge in Urdu.</li>
+<li><b>English-to-Urdu translation is the weakest task</b> (correctness 1.2, chrF 21.7). Outputs are fluent Urdu that keep one or two content words and invent the rest. The opposite direction works (3.3, chrF 62.1): the model reads Urdu better than it writes on demand. Only 981 translation pairs were in the SFT set.</li>
+<li><b>Urdu summaries copy the passage.</b> 5 of 10 Urdu summaries repeat the input almost word for word; others keep only the first sentence. English summaries are mostly real summaries (3.4).</li>
+<li><b>Training-format leakage.</b> Some Urdu answers begin with the English labels "Reasoning:" and "Answer:", copied from the reasoning category of the Urdu instruction set. Once this produced a wrong chain: asked how many days are in a week, the model computed 5 x 7 = 35.</li>
+<li><b>Occasional token noise.</b> One English answer contained a Chinese word, a trace of the multilingual base vocabulary. Without the end-token fix of Section 2 this was far worse: every answer ran on into unrelated text.</li>
+</ul>
+<p><b>Limits of this evaluation.</b> 60 prompts, one judge model, one training seed and greedy decoding. Differences of a few hundredths between the three CPT mixes are within noise; the gaps to direct SFT in Urdu fluency and chrF, and to the baselines, are large enough to trust. The judge was not checked against human ratings.</p>
+
+<h2>6. Conclusion and reproduction</h2>
+<p>Two short LoRA stages on a free T4 turn a 0.5B base model into an assistant that answers in the right language 97% of the time and writes Urdu far better than the official Instruct model of the same size. CPT is what makes the Urdu fluent; a 25% English replay buffer keeps English intact at almost no cost to Urdu. The next gains would come from more Urdu factual and translation data in SFT, and from training the end-of-turn embedding directly.</p>
+<p><code>bash run_all.sh</code> runs every stage (data preparation, three CPT runs, four SFT runs, perplexity, generation) and skips finished ones; <code>notebooks/run_colab.ipynb</code> does the same on Colab and runs the judge. All training logs, the 420 generated answers and the judge's score and reason for each are in <code>results/</code> in the repository. The demo (<code>demo/app.py</code>, Gradio) runs the released model on CPU at <a href="https://urdu.deeznust.com">urdu.deeznust.com</a>.</p>
+
+</body>
+</html>

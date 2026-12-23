@@ -1,0 +1,40 @@
+{
+  "budget_tokens": 8000000,
+  "block": 512,
+  "urdu_train": {
+    "docs_seen": 152984,
+    "docs_sampled": 11702,
+    "lines_dropped_noisy": 3929,
+    "docs_kept": 8550,
+    "chars_kept": 17464209,
+    "docs_dropped_garbled": 144,
+    "docs_dropped_short": 3007,
+    "lines_dropped_duplicate": 649,
+    "docs_dropped_not_urdu": 1,
+    "keep_prob": 0.0771,
+    "blocks": 15625,
+    "tokens": 8000000
+  },
+  "urdu_val": {
+    "docs_seen": 1513,
+    "docs_sampled": 1513,
+    "lines_dropped_noisy": 643,
+    "docs_kept": 1100,
+    "chars_kept": 2146675,
+    "docs_dropped_short": 395,
+    "docs_dropped_garbled": 18,
+    "lines_dropped_duplicate": 79,
+    "blocks": 300,
+    "tokens": 153600
+  },
+  "urdu_tokens_per_char": 0.663,
+  "english": {
+    "docs_dropped": 4,
+    "docs_kept": 6492,
+    "chars_kept": 18429093,
+    "blocks": 7812,
+    "tokens": 3999744,
+    "val_blocks": 300
+  },
+  "wikitext2_blocks": 300
+}
