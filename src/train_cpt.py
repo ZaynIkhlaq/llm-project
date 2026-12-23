@@ -36,6 +36,9 @@ def build_mix(urdu_ratio: float, budget_blocks: int, seed: int = SEED) -> np.nda
     en = np.load(DATA / "cpt" / "en_train.npy")
     n_ur = round(budget_blocks * urdu_ratio)
     n_en = budget_blocks - n_ur
+    # Rounding can ask for a block or two more than a pool holds; anything larger is a real shortfall.
+    if n_ur - len(ur) <= 2: n_ur = min(n_ur, len(ur))
+    if n_en - len(en) <= 2: n_en = min(n_en, len(en))
     if n_ur > len(ur) or n_en > len(en):
         raise SystemExit(f"pools too small: need {n_ur} Urdu / {n_en} English blocks, have {len(ur)} / {len(en)}")
     mix = np.concatenate([ur[:n_ur], en[:n_en]])
