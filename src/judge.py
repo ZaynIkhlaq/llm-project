@@ -108,12 +108,16 @@ def main():
         done = {(r["system"], r["id"]): r for r in read_jsonl(RUNS / "judged.jsonl") if r.get("judge")}
     ask = {"colab": ask_colab, "openai": ask_openai}.get(args.backend)
 
+    # Attach the saved scores first, so the partial saves below never drop them.
+    for r in rows:
+        prev = done.get((r["system"], r["id"]))
+        r["judge"] = prev["judge"] if prev and prev["response"] == r["response"] else None
+
     out = []
     for i, r in enumerate(rows):
         r["right_language"] = right_language(r["response"], r["lang"])
-        prev = done.get((r["system"], r["id"]))
-        if prev and prev["response"] == r["response"]:
-            r["judge"] = prev["judge"]
+        if r["judge"]:
+            pass                                       # already scored in an earlier run
         elif not r["response"].strip():
             r["judge"] = {"task": 1, "fluency": 1, "language": 1, "reason": "empty response"}
         elif ask:
@@ -121,7 +125,6 @@ def main():
                 lang_name="Urdu" if r["lang"] == "ur" else "English", task_name=TASK_NAMES[r["task"]],
                 prompt=r["prompt"], reference=r.get("reference") or "(none; judge against the prompt)",
                 response=r["response"][:3000])
-            r["judge"] = None
             for attempt in range(args.retries):
                 try:
                     r["judge"] = parse(ask(prompt, args.model))
@@ -130,8 +133,6 @@ def main():
                     time.sleep(5 * (attempt + 1))
                 if r["judge"]:
                     break
-        else:
-            r["judge"] = None
         out.append(r)
         if (i + 1) % 20 == 0:
             print(f"{i + 1}/{len(rows)} judged")
