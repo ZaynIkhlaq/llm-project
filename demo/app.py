@@ -69,10 +69,18 @@ def reply(message, history, creative, max_new_tokens):
     streamer = TextIteratorStreamer(tok, skip_prompt=True, skip_special_tokens=True)
     cancel = Cancelled()
     sampling = dict(do_sample=True, temperature=0.7, top_p=0.9) if creative else dict(do_sample=False)
-    Thread(target=model.generate, kwargs=dict(
+    options = dict(
         **enc, max_new_tokens=int(max_new_tokens), repetition_penalty=1.1, eos_token_id=stop_ids,
         pad_token_id=tok.pad_token_id, logits_processor=LogitsProcessorList([MergeEndGroup()]),
-        stopping_criteria=StoppingCriteriaList([cancel]), streamer=streamer, **sampling)).start()
+        stopping_criteria=StoppingCriteriaList([cancel]), streamer=streamer, **sampling)
+
+    def run():
+        try:
+            model.generate(**options)
+        finally:
+            streamer.end()      # also after an error, or the loop below would wait forever
+
+    Thread(target=run, daemon=True).start()
     text = ""
     try:
         for piece in streamer:
