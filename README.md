@@ -83,6 +83,8 @@ python src/plots.py
 To rebuild the figures and tables without a GPU, run `python src/plots.py` in a fresh clone:
 with no `runs/` folder it reads the published logs in `results/`.
 
+Tests for the text cleaning and the judge need no GPU: `pip install pytest && python -m pytest tests`.
+
 `run_all.sh` downloads the Assignment 1 corpus (train/val text) from our course Drive folder.
 
 ## Team
