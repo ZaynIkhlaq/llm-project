@@ -97,6 +97,10 @@ def main():
     ap.add_argument("--model", default=os.environ.get("JUDGE_MODEL", "google/gemini-3.8-flash"))
     ap.add_argument("--retries", type=int, default=4)
     args = ap.parse_args()
+    if args.backend == "openai":
+        missing = [k for k in ("JUDGE_BASE_URL", "JUDGE_API_KEY") if not os.environ.get(k)]
+        if missing:
+            ap.error("--backend openai needs " + " and ".join(missing) + " in the environment")
 
     rows = read_jsonl(RUNS / "generations.jsonl")
     done = {}
