@@ -40,11 +40,11 @@ def device() -> str:
 def write_json(path, obj) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2))
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf8")
 
 
 def read_json(path):
-    return json.loads(Path(path).read_text())
+    return json.loads(Path(path).read_text(encoding="utf8"))
 
 
 def read_jsonl(path):
