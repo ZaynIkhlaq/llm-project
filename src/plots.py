@@ -26,15 +26,20 @@ def series(history, key):
     return [p[0] for p in pts], [p[1] for p in pts]
 
 
+def smooth(y):
+    """Light smoothing for the training loss: a trailing mean over about 1/40 of the points."""
+    k = max(1, len(y) // 40)
+    windows = [y[max(0, i - k):i + 1] for i in range(len(y))]
+    return [sum(w) / len(w) for w in windows]
+
+
 def cpt_curves(runs):
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.6))
     for name, log in runs.items():
         c = COLORS.get(name)
         label = f"{round(log['urdu_ratio'] * 100)}% Urdu"
         x, y = series(log["history"], "loss")
-        k = max(1, len(y) // 40)                     # light smoothing of the training loss
-        ys = [sum(y[max(0, i - k):i + 1]) / len(y[max(0, i - k):i + 1]) for i in range(len(y))]
-        axes[0].plot(x, ys, color=c, label=label)
+        axes[0].plot(x, smooth(y), color=c, label=label)
         for ax, key in ((axes[1], "eval_ur_loss"), (axes[2], "eval_en_loss")):
             x, y = series(log["history"], key)
             ax.plot(x, y, marker="o", ms=3, color=c, label=label)
@@ -55,9 +60,7 @@ def sft_curves(runs):
         c = COLORS.get(name)
         label = f"CPT {name.split('-u')[-1]}% Urdu, then SFT" if log.get("cpt_adapter") else "direct SFT"
         x, y = series(log["history"], "loss")
-        k = max(1, len(y) // 40)
-        y = [sum(y[max(0, i - k):i + 1]) / len(y[max(0, i - k):i + 1]) for i in range(len(y))]
-        axes[0].plot(x, y, color=c, label=label)
+        axes[0].plot(x, smooth(y), color=c, label=label)
         x, y = series(log["history"], "eval_loss")
         axes[1].plot(x, y, marker="o", ms=3, color=c, label=label)
     for ax, title in zip(axes, ("SFT training loss", "SFT validation loss")):
@@ -100,7 +103,6 @@ def judge_bars(summary):
     ax.set_xticks([j + w * (len(systems) - 1) / 2 for j in range(len(groups))])
     ax.set_xticklabels(["all 60 prompts", "Urdu answers", "English answers"])
     ax.set_ylabel("judge score (1-5)")
-    ax.set_ylim(0, 5.4)
     ax.legend(ncol=4, fontsize=8, loc="upper center")
     ax.set_ylim(0, 6.4)
     fig.tight_layout()
